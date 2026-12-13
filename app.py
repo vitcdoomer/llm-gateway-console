@@ -49,6 +49,9 @@ USERS_PATH = os.path.join(DATA_DIR, "users.json")
 SESSIONS_PATH = os.path.join(DATA_DIR, "sessions.json")
 LAST_SEEN_PATH = os.path.join(DATA_DIR, "key_last_seen.json")
 
+# --demo：不连任何机器，用 demo/ 里的合成数据跑通全部界面（详见 README）
+DEMO = False
+
 # 使用统计的可选时间范围：key -> (显示名, 小时数)，0 表示全部
 USAGE_RANGES = {
     "today": ("今天", 0),
@@ -102,13 +105,17 @@ class Ctx:
         self.config = load_config()
         self.config_mtime = self._mtime()
         g = self.config.get("node", {})
-        self.client = NodeClient(
-            host=g.get("host", "203.0.113.10"),
-            port=int(g.get("port", 22)),
-            user=g.get("user", "root"),
-            password=resolve_password(g),
-            key_file=g.get("key_file", ""),
-        )
+        if DEMO:
+            from demo.node import DemoNode
+            self.client = DemoNode(host=g.get("host", "demo"))
+        else:
+            self.client = NodeClient(
+                host=g.get("host", "203.0.113.10"),
+                port=int(g.get("port", 22)),
+                user=g.get("user", "root"),
+                password=resolve_password(g),
+                key_file=g.get("key_file", ""),
+            )
         self.keymgr = KeyManager(self.client, g.get("api_keys_path", "/srv/llm-gateway/api_keys.json"))
         self.logs = logs_mod.LogSearcher(self.client)
         self.cfgs = cfg_mod.ConfigScanner(self.client)
@@ -258,6 +265,12 @@ def collect_metrics():
     cached = CTX.cache_get("metrics", ttl=15)
     if cached is not None:
         return cached
+
+    if DEMO:
+        from demo import node as demo_node
+        out = demo_node.metrics()
+        CTX.cache_set("metrics", out)
+        return out
 
     cfg = CTX.config
     prom = (cfg.get("prometheus") or {}).get("url", "http://127.0.0.1:9090")
@@ -953,6 +966,7 @@ class Handler(BaseHTTPRequestHandler):
                 "is_admin": rec.get("role") == "admin",
                 "last_login": rec.get("last_login", ""),
                 "version": VERSION,
+                "demo": DEMO,
             })
 
         if p == "/api/users":
@@ -970,6 +984,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send({
                 "ok": True, "version": VERSION,
                 "node": {"ok": ok, "latency_ms": ms, "error": err},
+                "demo": DEMO,
                 "time": time.strftime("%Y-%m-%d %H:%M:%S"),
             })
 
@@ -1664,12 +1679,47 @@ def watchdog(interval=120):
 
 
 # ------------------------------------------------------------------ 入口
+def _apply_cli(argv):
+    """解析 --demo / --port / --config；demo 模式下配置与数据目录都指向 demo/。"""
+    global DEMO, CONFIG_PATH, DATA_DIR, SYNC_QUEUE, USERS_PATH, SESSIONS_PATH, LAST_SEEN_PATH
+    args = [a for a in argv[1:]]
+    if "--demo" in args:
+        DEMO = True
+        CONFIG_PATH = os.path.join(BASE_DIR, "demo", "config.demo.json")
+        DATA_DIR = os.path.join(BASE_DIR, "demo", "data")
+        SYNC_QUEUE = os.path.join(DATA_DIR, "sync_queue.json")
+        USERS_PATH = os.path.join(DATA_DIR, "users.json")
+        SESSIONS_PATH = os.path.join(DATA_DIR, "sessions.json")
+        LAST_SEEN_PATH = os.path.join(DATA_DIR, "key_last_seen.json")
+    for i, a in enumerate(args):
+        if a == "--config" and i + 1 < len(args) and not DEMO:
+            CONFIG_PATH = os.path.abspath(args[i + 1])
+        if a in ("-h", "--help"):
+            print("用法: python app.py [--demo] [--port PORT] [--config PATH]")
+            print("  --demo        用内置合成数据启动，不连任何机器（默认端口 8088）")
+            print("  --port PORT   覆盖 config.json 里的监听端口")
+            print("  --config PATH 指定配置文件（默认 ./config.json）")
+            raise SystemExit(0)
+    return args
+
+
+def _cli_port(args, default):
+    for i, a in enumerate(args):
+        if a == "--port" and i + 1 < len(args):
+            try:
+                return int(args[i + 1])
+            except ValueError:
+                pass
+    return default
+
+
 def main():
     global CTX
+    args = _apply_cli(sys.argv)
     config = load_config()
     srv_cfg = config.get("server") or {}
     host = srv_cfg.get("host", "0.0.0.0")
-    port = int(srv_cfg.get("port", 8081))
+    port = _cli_port(args, int(srv_cfg.get("port", 8088 if DEMO else 8081)))
 
     os.makedirs(DATA_DIR, exist_ok=True)
     CTX = Ctx()
@@ -1701,11 +1751,17 @@ def main():
 
     print("=" * 56)
     print(" LLM 网关控制台 v%s" % VERSION)
+    if DEMO:
+        print(" 模式: DEMO（数据全部为合成样例，未连接任何机器）")
     print(" 监听: http://%s:%d" % (host, port))
-    _g = config.get("node") or {}
-    _via = "（SSH 隧道）" if str(_g.get("host")) in ("127.0.0.1", "localhost") else ""
-    print(" 目标机: %s:%s%s" % (_g.get("host"), _g.get("port", 22), _via))
-    print(" Grafana: %s" % (config.get("grafana") or {}).get("url"))
+    if DEMO:
+        _a = (config.get("dashboard") or {}).get("auth") or {}
+        print(" 账号: %s / %s" % (_a.get("user") or "demo", _a.get("password") or "demo"))
+    else:
+        _g = config.get("node") or {}
+        _via = "（SSH 隧道）" if str(_g.get("host")) in ("127.0.0.1", "localhost") else ""
+        print(" 目标机: %s:%s%s" % (_g.get("host"), _g.get("port", 22), _via))
+        print(" Grafana: %s" % (config.get("grafana") or {}).get("url"))
     print("=" * 56)
 
     try:

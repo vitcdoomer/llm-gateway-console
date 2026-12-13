@@ -1360,3 +1360,12 @@ tr.usage-total .muted { color: var(--txt-2) !important; }
   white-space: normal !important;
 }
 .kc-help-cell .kc-kind { margin-right: 2px; }
+
+/* ---------------- demo badge ---------------- */
+.pill.demo {
+  border-color: #7a5c1f;
+  background: #2a2113;
+  color: #f0c674;
+  letter-spacing: .06em;
+  font-weight: 600;
+}

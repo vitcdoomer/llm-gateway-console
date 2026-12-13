@@ -69,6 +69,31 @@ python app.py
 
 `config.json`, `data/` (credentials, sessions, event store) and `deploy/` are git-ignored and are never committed.
 
+### Want to look around first? Run the demo
+
+No node, no SSH key, no Prometheus — just synthetic data generated on the fly:
+
+```bash
+python app.py --demo          # → http://127.0.0.1:8088
+# login: demo / demo
+```
+
+Demo mode swaps the SSH client for `demo/node.py`, which answers the same calls
+by running the *real* server-side helpers (`lib/*_server.py`) against generated
+logs and a fake config tree. So every page — overview, keys, usage, log search,
+config inventory, storage/backup checks, alert event stream — goes through the
+production code paths, and a **DEMO** badge is shown in the top bar.
+
+Demo data lives in `demo/logs/` and `demo/data/` (both git-ignored) and is
+regenerated on demand; key create/disable/reset actually work and persist there,
+so you can try the write path without touching a real gateway.
+
+| Command | What it does |
+|---|---|
+| `python app.py --demo` | demo on port 8088 (login `demo` / `demo`) |
+| `python app.py --demo --port 9000` | demo on another port |
+| `python app.py --config /path/config.json` | normal mode with an explicit config file |
+
 ## Configuration
 
 | Key | Meaning |
@@ -112,6 +137,7 @@ Without `ua=` / `key=` the console still works, but usage can only be aggregated
 No network or node access required:
 
 ```bash
+python test_demo.py          # boots the app in --demo mode and exercises every API
 python test_auth.py          # accounts, sessions, lockout, credential leakage
 python test_configs.py       # config inventory structure & whitelist invariants
 python test_usage.py         # access-log parsing & aggregation
@@ -129,7 +155,6 @@ python test_logquery.py      # log search parser across all sources
 
 ## Roadmap
 
-- [ ] `--demo` mode with synthetic data so the UI can be evaluated without a node
 - [ ] Multi-node / multi-gateway targets with a provider abstraction
 - [ ] Prometheus `/metrics` endpoint for the console itself
 - [ ] English UI (currently Chinese labels)
@@ -137,7 +162,7 @@ python test_logquery.py      # log search parser across all sources
 
 ## 中文简介
 
-给自建大模型推理网关（vLLM 等，nginx 前置）用的运维控制台：**Key 生命周期管理、按 Key 的用量统计、日志检索、配置盘点与漂移检查、告警、Grafana 嵌入、登录审计**。控制台本身是单进程 Python（标准库 + paramiko），不需要在推理节点装 agent —— 只通过 SSH 执行只读命令，写操作仅限 7 项白名单且有备份与回读校验。`python app.py` 即可启动，配置见 `config.example.json`。
+给自建大模型推理网关（vLLM 等，nginx 前置）用的运维控制台：**Key 生命周期管理、按 Key 的用量统计、日志检索、配置盘点与漂移检查、告警、Grafana 嵌入、登录审计**。控制台本身是单进程 Python（标准库 + paramiko），不需要在推理节点装 agent —— 只通过 SSH 执行只读命令，写操作仅限 7 项白名单且有备份与回读校验。`python app.py` 即可启动，配置见 `config.example.json`。想先看界面就跑 `python app.py --demo`（端口 8088，账号 demo / demo，数据全部为合成样例，不连任何机器）。
 
 ## License
 

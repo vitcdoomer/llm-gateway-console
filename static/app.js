@@ -191,6 +191,8 @@
 
   function refreshHealth() {
     api(API.health).then(function (r) {
+      var demoPill = $('pillDemo');
+      if (demoPill) demoPill.hidden = !(r && r.demo);
       if (!r || !r.ok) {
         setPill('pillSSH', false, 'SSH');
         return;
