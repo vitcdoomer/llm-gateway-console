@@ -1,0 +1,28 @@
+# ---------- runtime state & credentials (never commit) ----------
+data/
+config.json
+node.cred
+*.cred
+*.pem
+*.key
+
+# ---------- deployment artefacts ----------
+deploy/
+*.bak
+*.bak.*
+*.orig
+
+# ---------- logs & temp ----------
+*.log
+*.pcap
+*.pcapng
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# ---------- editors / OS ----------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
