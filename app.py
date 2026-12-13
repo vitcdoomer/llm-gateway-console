@@ -74,7 +74,8 @@ VERSION = "3.3.9"
 
 # ------------------------------------------------------------------ 配置
 def load_config():
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+    # utf-8-sig: tolerate the UTF-8 BOM that Windows Notepad / PowerShell writes
+    with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
         return json.load(f)
 
 
