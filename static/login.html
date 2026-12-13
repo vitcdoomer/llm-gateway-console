@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · LLM 网关控制台</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body class="login-body">
+
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-mark">AI</div>
+      <div>
+        <div class="login-title">LLM 网关控制台</div>
+        <div class="login-sub">example-model · 运维控制台</div>
+      </div>
+    </div>
+
+    <form class="login-form" id="loginForm" autocomplete="on">
+      <label class="login-label" for="loginUser">账号</label>
+      <input class="login-input" id="loginUser" name="user" type="text"
+             autocomplete="username" spellcheck="false" required>
+
+      <label class="login-label" for="loginPass">密码</label>
+      <div class="login-pass-row">
+        <input class="login-input" id="loginPass" name="password" type="password"
+               autocomplete="current-password" required>
+        <button class="login-eye" type="button" id="btnEye" title="显示/隐藏密码">显示</button>
+      </div>
+
+      <div class="login-msg" id="loginMsg"></div>
+
+      <button class="login-btn" type="submit" id="btnLogin">登 录</button>
+    </form>
+
+    <div class="login-foot">
+      <span>仅限授权运维人员使用</span>
+      <span class="login-ip" id="loginTime"></span>
+    </div>
+  </div>
+
+  <div class="login-note">
+    <div class="note-item"><b>Key 管理</b>按使用人归集用量</div>
+    <div class="note-item"><b>监控大屏</b>内嵌 Grafana 5 个看板</div>
+    <div class="note-item"><b>告警</b>邮件 + 企业微信/钉钉</div>
+  </div>
+</div>
+
+<script src="/static/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8081
+  },
+  "dashboard": {
+    "auth": {
+      "user": "admin",
+      "password": "CHANGE_ME_ON_DEPLOY"
+    }
+  },
+  "node": {
+    "host": "203.0.113.10",
+    "port": 22,
+    "user": "root",
+    "password": "CHANGE_ME_ON_DEPLOY",
+    "key_file": "",
+    "api_keys_path": "/srv/llm-gateway/api_keys.json",
+    "access_log": "/var/log/nginx/llm-gateway.access.log",
+    "gateway": "http://203.0.113.10:28164",
+    "password_file": "data/.node.cred",
+    "log_files": 8
+  },
+  "prometheus": {
+    "url": "http://127.0.0.1:9090"
+  },
+  "grafana": {
+    "url": "http://198.51.100.5:3000",
+    "embed_mode": "kiosk",
+    "refresh": "30s"
+  },
+  "dashboards": [
+    {
+      "uid": "ds-overview",
+      "title": "总览",
+      "desc": "16 个指标卡 + 趋势缩略图"
+    },
+    {
+      "uid": "ds-gpu",
+      "title": "GPU",
+      "desc": "温度/功耗/显存/互联带宽"
+    },
+    {
+      "uid": "ds-host",
+      "title": "服务器",
+      "desc": "CPU/内存/磁盘/网卡/磁盘健康"
+    },
+    {
+      "uid": "ds-container",
+      "title": "容器",
+      "desc": "vLLM 容器资源与 PSI 压力"
+    },
+    {
+      "uid": "ds-nginx",
+      "title": "Nginx",
+      "desc": "连接数/QPS/请求统计"
+    }
+  ],
+  "alert": {
+    "enabled": true,
+    "smtp": {
+      "enabled": false,
+      "host": "smtp.qq.com",
+      "port": 465,
+      "ssl": true,
+      "user": "",
+      "password": "",
+      "sender": "",
+      "to": []
+    },
+    "webhook": {
+      "enabled": false,
+      "type": "wecom",
+      "url": "",
+      "proxy": ""
+    },
+    "rules": [
+      {
+        "id": "node_down",
+        "name": "目标机 SSH 不可达",
+        "metric": "node_ok",
+        "op": "<",
+        "value": 1,
+        "level": "P0",
+        "enabled": true,
+        "cooldown": 600
+      },
+      {
+        "id": "gpu_missing",
+        "name": "GPU 数量不足 8 张",
+        "metric": "gpu_count",
+        "op": "<",
+        "value": 8,
+        "level": "P0",
+        "enabled": true,
+        "cooldown": 900
+      },
+      {
+        "id": "gpu_temp",
+        "name": "GPU 温度过高",
+        "metric": "gpu_temp_max",
+        "op": ">",
+        "value": 85,
+        "level": "P1",
+        "enabled": true,
+        "cooldown": 1800
+      },
+      {
+        "id": "xid",
+        "name": "GPU 出现 XID 错误",
+        "metric": "xid_total",
+        "op": ">",
+        "value": 0,
+        "level": "P0",
+        "enabled": true,
+        "cooldown": 1800
+      },
+      {
+        "id": "kv_cache",
+        "name": "KV 缓存水位过高",
+        "metric": "kv_cache",
+        "op": ">",
+        "value": 0.85,
+        "level": "P1",
+        "enabled": true,
+        "cooldown": 1800
+      },
+      {
+        "id": "prom_down",
+        "name": "监控抓取目标减少",
+        "metric": "prom_up",
+        "op": "<",
+        "value": 7,
+        "level": "P1",
+        "enabled": true,
+        "cooldown": 1800
+      }
+    ]
+  }
+}

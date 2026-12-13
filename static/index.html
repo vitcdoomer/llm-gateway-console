@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM 网关控制台</title>
+<link rel="stylesheet" href="/static/app.css?v=20261130a">
+</head>
+<body>
+
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AI</div>
+      <div class="brand-text">
+        <div class="brand-title">大模型服务管理平台</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <a class="nav-item active" data-view="overview">
+        <span class="nav-ico">◈</span><span>概览</span>
+      </a>
+      <a class="nav-item" data-view="keys">
+        <span class="nav-ico">⚿</span><span>Key 管理</span>
+      </a>
+      <a class="nav-item" data-view="usage">
+        <span class="nav-ico">▤</span><span>使用统计</span>
+      </a>
+      <a class="nav-item" data-view="logs">
+        <span class="nav-ico">☰</span><span>日志审计</span>
+      </a>
+      <a class="nav-item" data-view="config">
+        <span class="nav-ico">▦</span><span>配置中心</span>
+      </a>
+      <a class="nav-item" data-view="disk">
+        <span class="nav-ico">◉</span><span>磁盘</span>
+      </a>
+      <a class="nav-item" data-view="model">
+        <span class="nav-ico">⇄</span><span>换模型</span>
+      </a>
+      <a class="nav-item" data-view="monitor">
+        <span class="nav-ico">▣</span><span>监控大屏</span>
+      </a>
+      <a class="nav-item" data-view="alertlog">
+        <span class="nav-ico">⚑</span><span>告警</span>
+      </a>
+      <a class="nav-item" data-view="alerts">
+        <span class="nav-ico">⚠</span><span>告警设置</span>
+      </a>
+      <a class="nav-item" data-view="settings">
+        <span class="nav-ico">⚙</span><span>设置</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="ver" id="verText">v—</div>
+      <div class="logout-row" id="btnLogout" title="退出当前账号">⏻ 退出登录</div>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb" id="crumb">概览</div>
+      <div class="status-group">
+        <span class="pill" id="pillSSH"><i class="dot"></i>SSH</span>
+        <span class="pill" id="pillGW"><i class="dot"></i>网关</span>
+        <span class="pill" id="pillPROM"><i class="dot"></i>监控</span>
+      </div>
+      <div class="topbar-right">
+        <span class="clock" id="clock">--:--:--</span>
+        <span class="whoami" id="whoami" title="当前登录账号">—</span>
+        <button class="btn btn-ghost" id="btnSettings" title="设置">⚙ 设置</button>
+        <button class="btn btn-ghost" id="btnRefresh">刷新</button>
+      </div>
+    </header>
+
+    <!-- 概览 -->
+    <section class="view active" id="view-overview">
+      <div id="ovAlertBar"></div>
+      <div class="cards" id="ovCards"></div>
+
+      <div class="panel panel-cap">
+        <div class="panel-head">
+          <span>接入容量评估</span>
+          <span class="hint" id="ovCapHint"></span>
+        </div>
+        <div class="cap-row" id="ovCapacity"></div>
+      </div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>请求趋势（近 24 小时）</span></div>
+          <div class="chart" id="chartTrend"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>状态码分布</span></div>
+          <div class="chart" id="chartStatus"></div>
+        </div>
+      </div>
+      <div class="grid-gpu">
+        <div class="panel">
+          <div class="panel-head"><span>GPU 实时</span><span class="hint" id="gpuHint"></span></div>
+          <div class="chart chart-sm" id="chartGpu"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>显存带宽负载</span><span class="hint">真实算力代理</span></div>
+          <div class="gpu-bars" id="ovGpuLoad"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>显存占用</span><span class="hint">模型 + KV</span></div>
+          <div class="gpu-bars" id="ovGpuMem"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>容器运行态</span><span class="hint" id="ovRtTime"></span></div>
+          <div class="kv-list" id="ovRuntime">
+            <div class="kv-row"><span class="kv-k">状态</span><span class="kv-v muted">加载中…</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>监听端口</span><span class="hint" id="ovPortHint"></span></div>
+          <div class="kv-list" id="ovPorts"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>监控与容量</span><span class="hint" id="ovSumHint"></span></div>
+          <div class="kv-list" id="ovMonitor"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>业务与 Key 使用</span><span class="hint">今日</span></div>
+          <div class="kv-list" id="ovBusiness"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>容器实际命令行</span>
+          <span class="hint">来自 docker inspect，与 .env 可能存在差异</span></div>
+        <pre class="ov-cmd" id="ovCmd">加载中…</pre>
+      </div>
+    </section>
+
+    <!-- Key 管理 -->
+    <section class="view" id="view-keys">
+      <div class="subtabs" id="keyTabs">
+        <button class="subtab active" data-cat="personal">
+          个人使用 <span class="subtab-num" id="tabNumPersonal">0</span>
+        </button>
+        <button class="subtab" data-cat="app">
+          应用接入 <span class="subtab-num" id="tabNumApp">0</span>
+        </button>
+        <button class="subtab" data-cat="all">
+          全部 <span class="subtab-num" id="tabNumAll">0</span>
+        </button>
+        <span class="subtabs-hint" id="tabHint"></span>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="input" id="newKeyOwner" placeholder="使用人 / 应用名（支持中文）" maxlength="24">
+          <input class="input" id="newKeyCompany" placeholder="所属公司（如 Acme Corp）" maxlength="40">
+          <input class="input" id="newKeyName" placeholder="Key 名称（仅英文数字，如 client-5）" maxlength="32">
+          <input class="input input-wide" id="newKeyNote" placeholder="备注（可选）">
+          <select class="input input-xs" id="newKeyCategory" title="新建到哪个分类">
+            <option value="personal">个人使用</option>
+            <option value="app">应用接入</option>
+          </select>
+          <button class="btn btn-primary" id="btnCreateKey">新建 Key</button>
+        </div>
+        <div class="toolbar-right">
+          <label class="chk"><input type="checkbox" id="showDisabled" checked> 显示已禁用</label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span id="keyListTitle">API Key 列表</span>
+          <span class="hint" id="keySummary"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="keyTable">
+            <thead>
+              <tr>
+                <th>使用人 / 应用</th><th>所属公司</th><th>名称</th><th>Key</th><th>分类</th><th>状态</th>
+                <th>创建时间</th><th>最后使用</th><th>客户端</th><th>备注</th><th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel panel-note">
+        <div class="note-title">说明</div>
+        <ul class="note-list">
+          <li>新建或重置后，完整 Key 只显示一次，请立即复制保存。</li>
+          <li>禁用后该 Key 的请求会立即返回 401，恢复启用即可。</li>
+          <li>所有写操作前会自动备份 <code>api_keys.json</code> 到同目录，命名带时间戳。</li>
+          <li>分类对应两种接入方式：「用户接入」= 个人使用，「应用接入」= 系统 / 程序调用。</li>
+          <li>「使用统计」的时间范围基于 nginx 访问日志（含 .1 / .gz 轮转文件），可查范围为日志实际保留期。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 使用统计 -->
+    <section class="view" id="view-usage">
+      <div class="subtabs" id="usageTabs">
+        <button class="subtab active" data-cat="all">全部</button>
+        <button class="subtab" data-cat="personal">个人使用</button>
+        <button class="subtab" data-cat="app">应用接入</button>
+        <span class="subtabs-hint" id="usageCovered"></span>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span class="filter-label">时间范围</span>
+          <div class="range-group" id="rangeGroup">
+            <button class="range-btn active" data-range="today">今天</button>
+            <button class="range-btn" data-range="1h">1 小时</button>
+            <button class="range-btn" data-range="6h">6 小时</button>
+            <button class="range-btn" data-range="24h">24 小时</button>
+            <button class="range-btn" data-range="3d">3 天</button>
+            <button class="range-btn" data-range="7d">7 天</button>
+            <button class="range-btn" data-range="all">全部日志</button>
+          </div>
+          <span class="filter-label" style="margin-left:14px">自定义</span>
+          <input class="input input-time" type="datetime-local" id="usageFrom" title="起始时间">
+          <span class="muted">~</span>
+          <input class="input input-time" type="datetime-local" id="usageTo" title="结束时间">
+          <button class="btn btn-ghost btn-sm" id="btnUsageApply">查询</button>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-ghost btn-sm" id="btnUsageRefresh">刷新</button>
+        </div>
+      </div>
+
+      <div class="cards cards-sm" id="usageCards"></div>
+
+      <details class="metric-help">
+        <summary>指标说明：平均耗时 · P95 · 上行 · 下行 · 成功率 · 失败率</summary>
+        <div class="mh-body">
+          <div class="mh-item">
+            <div class="mh-name">平均耗时</div>
+            <div class="mh-desc">所有请求从发出到收完响应的平均秒数（nginx <code>$request_time</code> 的算术平均）。大模型生成 500 token 通常需要 5–15 秒，因此 8–10 秒属正常范围。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">P95</div>
+            <div class="mh-desc">把所有请求按耗时排序，95% 的请求比它快、5% 比它慢。反映「最慢那批人」的体验，比平均值更真实。<b>平均与 P95 差距 3 倍以内属正常；超过 5 倍说明长尾严重</b>，通常是超长输入或并发排队。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">上行</div>
+            <div class="mh-desc">客户端发给服务器的数据量，即请求体（prompt、上下文、系统提示词），对应 nginx 的 <code>reqlen</code>。数值大说明用户在喂长文档。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">下行</div>
+            <div class="mh-desc">服务器返回给客户端的数据量，即响应体（模型生成的回答），对应 nginx 的 <code>sent</code>。数值大说明模型输出内容多。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">成功率</div>
+            <div class="mh-desc">HTTP 状态码在 <code>200–399</code> 的请求占比 = 成功数 ÷ 总请求数 × 100%。2xx 正常返回、3xx 重定向都计入成功。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">失败率</div>
+            <div class="mh-desc">HTTP 状态码 <code>≥400</code> 的请求占比。下表按「该找谁」分成三组：
+              <div class="code-grid">
+                <span class="code-item"><b class="c4">400</b>参数错误/超上下文</span>
+                <span class="code-item"><b class="c4">401</b>Key 无效或缺失</span>
+                <span class="code-item"><b class="c4">403</b>Key 被禁用/无权限</span>
+                <span class="code-item"><b class="c4">404</b>路径错误（base_url 拼错）</span>
+                <span class="code-item"><b class="c4">408</b>客户端请求超时</span>
+                <span class="code-item"><b class="c4">413</b>请求体超限</span>
+                <span class="code-item"><b class="c4">422</b>参数语义错误</span>
+                <span class="code-item"><b class="c4">429</b>触发限流</span>
+                <span class="code-item"><b class="cx">499</b>客户端主动断开/取消</span>
+                <span class="code-item"><b class="c5">500</b>服务端内部错误</span>
+                <span class="code-item"><b class="c5">502</b>网关到上游失败</span>
+                <span class="code-item"><b class="c5">503</b>服务不可用（模型加载中）</span>
+                <span class="code-item"><b class="c5">504</b>上游响应超时</span>
+              </div>
+              <b>判读要点：</b>4xx 基本是<b>调用方</b>的问题（找对接人改代码）；<b>5xx 才是平台侧问题</b>（运维查网关与 vLLM）；499 属客户端主动取消，通常无需处理。</div>
+          </div>
+          <div class="mh-tip">
+            <b>怎么组合看：</b>上行大 + 耗时高 → 长文档推理（批量摘要、要素抽取）；上行小 + 下行大 → 生成类任务（写代码、写文档）；上下行都小但 P95 偏高 → 排队等待，不是算力问题。
+          </div>
+        </div>
+      </details>
+      <div class="panel">
+        <div class="panel-head">
+          <span id="usageTableTitle">按 Key 统计</span>
+          <span class="hint" id="usageHint"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="table table-usage" id="usageTable">
+            <thead>
+              <tr>
+                <th>Key 名称</th><th class="spark-col">请求趋势</th>
+                <th class="right">请求数</th><th class="right">成功</th>
+                <th class="right">失败</th><th class="right">失败率</th>
+                <th class="right">平均耗时</th><th class="right">P95</th>
+                <th class="right">上行</th><th class="right">下行</th><th>最后请求</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span id="keyShareTitle">各 Key 请求占比</span>
+          <span class="hint" id="keyShareHint">点击上方任意 Key 查看明细</span>
+          <button class="btn btn-ghost btn-sm" id="btnKeyShareBack" style="display:none">← 返回占比</button>
+        </div>
+        <div class="key-detail-stats" id="keyDetailStats"></div>
+        <div class="chart" id="chartKeyShare"></div>
+        <div class="key-detail-extra" id="keyDetailExtra">
+          <div class="kd-grid">
+            <div class="kd-card">
+              <div class="kd-title">状态码分布</div>
+              <div class="bl-list" id="kdStatus"></div>
+            </div>
+            <div class="kd-card">
+              <div class="kd-title">Top 接口路径</div>
+              <div class="bl-list" id="kdUri"></div>
+            </div>
+            <div class="kd-card">
+              <div class="kd-title">来源 IP</div>
+              <div class="bl-list" id="kdIp"></div>
+            </div>
+            <div class="kd-card">
+              <div class="kd-title" id="kdHoursTitle">24 小时活跃分布</div>
+              <div class="hb-wrap" id="kdHours"></div>
+            </div>
+          </div>
+          <div class="kd-card kd-wide">
+            <div class="kd-title">最近请求 <span class="muted" id="kdRecentHint"></span></div>
+            <div class="table-wrap">
+              <table class="table table-compact table-recent" id="kdRecent">
+                <thead><tr>
+                  <th>时间</th><th>状态</th><th class="right">耗时</th>
+                  <th class="right">请求体</th><th>路径</th><th>来源</th><th>客户端</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 日志审计 -->
+    <section class="view" id="view-logs">
+      <div class="subtabs log-tabs" id="logTabs"></div>
+      <div class="log-desc" id="logDesc"></div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span class="filter-label">时间范围</span>
+          <div class="range-group" id="logRangeGroup">
+            <button class="range-btn active" data-range="1h">1 小时</button>
+            <button class="range-btn" data-range="6h">6 小时</button>
+            <button class="range-btn" data-range="today">今天</button>
+            <button class="range-btn" data-range="24h">24 小时</button>
+            <button class="range-btn" data-range="3d">3 天</button>
+            <button class="range-btn" data-range="7d">7 天</button>
+            <button class="range-btn" data-range="all">全部</button>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <span class="filter-label">自定义</span>
+          <input class="input input-time" type="datetime-local" id="logFrom" title="起始时间">
+          <span class="muted">~</span>
+          <input class="input input-time" type="datetime-local" id="logTo" title="结束时间">
+          <button class="btn btn-ghost btn-sm" id="btnLogClearTime">清除</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="input input-q" id="logQ" placeholder="关键字检索：使用人 / IP / 路径 / 错误信息…">
+          <select class="input input-xs" id="logLevel" title="最低级别">
+            <option value="">全部级别</option>
+            <option value="INFO">INFO 及以上</option>
+            <option value="WARN">WARN 及以上</option>
+            <option value="ERROR">仅 ERROR</option>
+          </select>
+          <input class="input" id="logExclude" placeholder="排除（默认 filebeat）" style="width:150px">
+          <select class="input input-xs" id="logLimit" title="每页条数">
+            <option value="20" selected>20 条</option>
+            <option value="50">50 条</option>
+            <option value="100">100 条</option>
+            <option value="200">200 条</option>
+          </select>
+          <button class="btn btn-primary" id="btnLogSearch">检索</button>
+          <span class="pager" id="logPager" style="display:none;margin-left:10px">
+            <button class="btn btn-ghost btn-sm" id="btnLogPrev">‹ 上一页</button>
+            <span id="logPageInfo" style="font-size:12px;color:#9ca3af;margin:0 8px">1 / 1</span>
+            <button class="btn btn-ghost btn-sm" id="btnLogNext">下一页 ›</button>
+          </span>
+        </div>
+        <div class="toolbar-right">
+          <label class="chk"><input type="checkbox" id="logAsc"> 时间正序</label>
+          <button class="btn btn-ghost btn-sm" id="btnLogRefresh">刷新</button>
+        </div>
+      </div>
+
+      <div class="log-stat" id="logStat"></div>
+
+      <div class="panel" id="logTablePanel">
+        <div class="table-wrap table-wrap-tall">
+          <table class="table table-logs" id="logTable">
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="logIPsPanel" style="display:none">
+        <div class="table-wrap table-wrap-tall">
+          <table class="table table-logs" id="logIPsTable">
+            <thead><tr>
+              <th class="log-ts">来源 IP</th>
+              <th>归属</th>
+              <th class="right">成功</th>
+              <th class="right">失败</th>
+              <th class="right">无效用户</th>
+              <th class="log-extra">涉及账号</th>
+              <th class="log-ts">首次</th>
+              <th class="log-ts">末次</th>
+              <th>最近状态</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 配置中心（只读） -->
+    <section class="view" id="view-model">
+      <div class="dev-banner">
+        <span class="ico">⚠️</span>
+        <span>此模块开发中，请勿使用
+          <span class="sub">当前仅完成 ①-③ 只读部分；④-⑥ 需平台获得容器执行权限后才能启用</span>
+        </span>
+      </div>
+
+      <div class="wizard-steps" id="wizSteps">
+        <div class="step active" data-step="1">① 选择模型</div>
+        <div class="step" data-step="2">② 参数确认</div>
+        <div class="step" data-step="3">③ 前置检查</div>
+        <div class="step locked" data-step="4">④ 备份</div>
+        <div class="step locked" data-step="5">⑤ 执行切换</div>
+        <div class="step locked" data-step="6">⑥ 验证回滚</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span id="wizTitle">① 选择目标模型</span>
+          <span class="hint" id="wizHint">扫描 /data1/models/ 目录</span>
+        </div>
+        <div class="wizard-body" id="wizBody">
+          <div class="loading">加载中…</div>
+        </div>
+        <div class="wizard-foot">
+          <button class="btn" id="wizPrev" disabled>← 上一步</button>
+          <button class="btn btn-primary" id="wizNext">下一步 →</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-disk">
+      <div class="cards cards-sm" id="diskCards"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>分区明细</span>
+          <span class="hint" id="diskHint">数据来自 node_exporter · 每 30 秒刷新</span>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>挂载点</th><th>文件系统</th><th>设备</th>
+              <th class="right">总量</th><th class="right">已用</th>
+              <th class="right">可用</th><th class="right">使用率</th><th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="diskTableBody"></tbody>
+        </table>
+      </div>
+
+      <details class="metric-help">
+        <summary>判读说明：各分区用途与告警阈值</summary>
+        <div class="mh-body">
+          <div class="mh-item">
+            <div class="mh-name">根分区 /</div>
+            <div class="mh-desc">系统盘，437 GB。放操作系统、日志、Docker 镜像、/root 下的临时文件。<b>超过 85% 会告警</b>，因为根分区满会导致日志写不进、容器异常。历史上曾被临时会话目录占满过（385 GB）。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">/data1</div>
+            <div class="mh-desc">模型盘，6.5 TB。只放模型权重（当前 476 GB），只读挂载进 vLLM 容器。<b>超过 90% 告警</b>。换模型时可在这里放多个模型目录。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">/srv</div>
+            <div class="mh-desc">数据盘，7.0 TB。放编译缓存（<code>/srv/cache</code>）、API Key 库（<code>/srv/llm-gateway</code>）、会话临时数据（<code>/srv/sessions</code>）。<b>超过 90% 告警；超过 95% 升 P1</b>。</div>
+          </div>
+          <div class="mh-item">
+            <div class="mh-name">/boot 与 /boot/efi</div>
+            <div class="mh-desc">启动分区，容量小。<b>内核更新后旧内核不会自动删</b>，容易悄悄占满。超过 85% 需清理旧内核。</div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="view" id="view-config">
+      <div class="ro-banner">
+        <span class="ro-badge ok">可编辑</span>
+        <span>网关层参数（<b>nginx reload，秒级生效</b>）可直接改并执行；
+          推理参数需重建容器，<b>本期只读</b>。</span>
+        <span class="muted" id="cfgTime"></span>
+      </div>
+
+      <div class="cards cards-sm" id="cfgCards"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>一致性检查</span>
+          <span class="hint" id="cfgCheckHint"></span>
+        </div>
+        <div class="cfg-checks" id="cfgChecks"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>配置项明细</span>
+          <span class="hint" id="cfgItemHint"></span>
+        </div>
+        <div class="subtabs" id="cfgTabs"></div>
+        <div class="cfg-cats" id="cfgCats"></div>
+        <div class="cfg-items" id="cfgItems"></div>
+        <div id="cfgStoragePanel" class="cfg-special" style="display:none"></div>
+        <div id="cfgBackupPanel" class="cfg-special" style="display:none"></div>
+      </div>
+
+    </section>
+
+    <!-- 监控大屏 -->
+    <section class="view view-full" id="view-monitor">
+      <div class="monitor-bar">
+        <div class="tabs" id="dashTabs"></div>
+        <div class="monitor-actions">
+          <label class="chk"><input type="checkbox" id="autoRefresh" checked> 自动刷新 30s</label>
+          <button class="btn btn-ghost" id="btnNewTab">新窗口打开 ↗</button>
+        </div>
+      </div>
+      <div class="frame-wrap">
+        <iframe id="grafanaFrame" class="frame" src="about:blank" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <!-- 告警（事件流） -->
+    <section class="view" id="view-alertlog">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span class="filter-label">时间范围</span>
+          <div class="range-group" id="alRangeGroup">
+            <button class="range-btn active" data-range="today">今天</button>
+            <button class="range-btn" data-range="1h">1 小时</button>
+            <button class="range-btn" data-range="6h">6 小时</button>
+            <button class="range-btn" data-range="24h">24 小时</button>
+            <button class="range-btn" data-range="7d">7 天</button>
+          </div>
+          <span class="filter-label">自定义</span>
+          <input class="input input-time" type="datetime-local" id="alFrom" title="起始时间">
+          <span class="muted">~</span>
+          <input class="input input-time" type="datetime-local" id="alTo" title="结束时间">
+          <button class="btn btn-ghost btn-sm" id="btnAlClearTime">清除</button>
+        </div>
+        <div class="toolbar-right">
+          <span class="al-updated" id="alUpdated">—</span>
+          <span class="al-collector" id="alCollector"><i class="dot"></i><span>采集器</span></span>
+          <button class="btn btn-ghost btn-sm" id="btnAlRefresh">刷新</button>
+        </div>
+      </div>
+
+      <div class="cards al-cards" id="alCards"></div>
+
+      <div class="al-mid">
+        <div class="panel">
+          <div class="panel-head">
+            <span>告警趋势</span>
+            <span class="hint" id="alTrendHint">按小时堆叠</span>
+          </div>
+          <div class="chart" id="chartAlertTrend"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <span>级别构成</span>
+            <span class="hint" id="alLevelHint"></span>
+          </div>
+          <div class="al-levels" id="alLevels"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>告警事件</span>
+          <span class="hint" id="alListHint"></span>
+        </div>
+        <div class="al-filters">
+          <span class="filter-label">级别</span>
+          <div class="range-group" id="alLevelFilter">
+            <button class="range-btn active" data-lv="all">全部</button>
+            <button class="range-btn" data-lv="P0">P0</button>
+            <button class="range-btn" data-lv="P1">P1</button>
+            <button class="range-btn" data-lv="P2">P2</button>
+          </div>
+          <span class="filter-label">类型</span>
+          <div class="range-group" id="alTypeFilter">
+            <button class="range-btn active" data-tp="all">全部</button>
+            <button class="range-btn" data-tp="resource">资源</button>
+            <button class="range-btn" data-tp="security">安全</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table al-table" id="alTable">
+            <thead><tr>
+              <th class="al-col-ts">时间</th><th class="al-col-lv">级别</th>
+              <th class="al-col-name">名称</th><th>证据</th>
+              <th class="al-col-st right">状态</th>
+              <th class="right">处置</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 告警设置 -->
+    <section class="view" id="view-alerts">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>告警规则</span>
+            <button class="btn btn-ghost btn-sm" id="btnAddRule">+ 新增</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table table-compact" id="ruleTable">
+              <thead><tr><th>启用</th><th>名称</th><th>指标</th><th>条件</th><th>级别</th><th class="right">操作</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="panel-foot">
+            <button class="btn btn-primary" id="btnSaveRules">保存规则</button>
+            <button class="btn btn-ghost" id="btnCheckNow">立即检查</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>通知通道</span></div>
+          <div class="form">
+            <div class="form-row">
+              <label>邮件</label>
+              <div class="form-fields">
+                <label class="chk"><input type="checkbox" id="smtpEnabled"> 启用</label>
+                <div class="inline">
+                  <input class="input" id="smtpHost" placeholder="smtp.qq.com">
+                  <input class="input input-xs" id="smtpPort" placeholder="465">
+                </div>
+                <div class="inline">
+                  <input class="input" id="smtpUser" placeholder="发件账号">
+                  <input class="input" id="smtpPass" type="password" placeholder="授权码">
+                </div>
+                <input class="input" id="smtpTo" placeholder="收件人，多个用逗号分隔">
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Webhook</label>
+              <div class="form-fields">
+                <label class="chk"><input type="checkbox" id="hookEnabled"> 启用</label>
+                <select class="input" id="hookType">
+                  <option value="wecom">企业微信机器人</option>
+                  <option value="dingtalk">钉钉机器人</option>
+                  <option value="custom">通用 JSON</option>
+                </select>
+                <input class="input" id="hookUrl" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...">
+              </div>
+            </div>
+            <div class="panel-foot">
+              <button class="btn btn-primary" id="btnSaveChannels">保存</button>
+              <button class="btn btn-ghost" id="btnTestAlert">发送测试</button>
+            </div>
+            <div class="test-result" id="testResult"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- 设置 -->
+    <section class="view" id="view-settings">
+      <div class="grid-2">
+        <!-- 账号信息 + 改密码 -->
+        <div class="panel">
+          <div class="panel-head"><span>我的账号</span></div>
+          <div class="settings-body">
+            <div class="kv-row"><span class="kv-k">账号</span><span class="kv-v" id="setUser">—</span></div>
+            <div class="kv-row"><span class="kv-k">角色</span><span class="kv-v" id="setRole">—</span></div>
+            <div class="kv-row"><span class="kv-k">最后登录</span><span class="kv-v" id="setLastLogin">—</span></div>
+
+            <div class="settings-h">修改密码</div>
+            <div class="form-col">
+              <input class="input" id="pwOld" type="password" placeholder="原密码" autocomplete="current-password">
+              <input class="input" id="pwNew" type="password" placeholder="新密码（至少 8 位）" autocomplete="new-password">
+              <input class="input" id="pwNew2" type="password" placeholder="确认新密码" autocomplete="new-password">
+              <div class="form-actions">
+                <button class="btn btn-primary" id="btnChangePw">保存新密码</button>
+                <button class="btn btn-ghost" id="btnLogout">退出登录</button>
+              </div>
+              <div class="settings-hint">
+                改密后当前会话保持有效，下次登录请用新密码。若有外部脚本以
+                Basic Auth 调用本服务，需同步更新其 config.json 中的口令。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 账号管理 -->
+        <div class="panel">
+          <div class="panel-head"><span>账号管理</span>
+            <span class="hint" id="userSummary"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="table table-compact" id="userTable">
+              <thead><tr>
+                <th>账号</th><th>角色</th><th>状态</th><th>最后登录</th><th class="right">操作</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="settings-body admin-only" id="addUserBox">
+            <div class="settings-h">添加管理员</div>
+            <div class="form-col">
+              <input class="input" id="newUserName" placeholder="账号，字母数字及 . _ -" maxlength="32" autocomplete="off">
+              <input class="input" id="newUserPw" type="password" placeholder="初始密码（至少 8 位）" autocomplete="new-password">
+              <div class="inline">
+                <select class="input" id="newUserRole">
+                  <option value="admin">管理员（可管理账号与 Key）</option>
+                  <option value="viewer">只读（仅查看）</option>
+                  <option value="group">只读用户（仅应用接入，无网关日志）</option>
+                </select>
+                <button class="btn btn-primary" id="btnAddUser">添加</button>
+              </div>
+            </div>
+            <div class="settings-hint" id="addUserHint"></div>
+          </div>
+          <div class="settings-body" id="viewerNote" style="display:none">
+            <div class="settings-hint">当前账号不是管理员，无法管理其他账号。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="modal-title" id="modalTitle">提示</div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot"><button class="btn btn-primary" id="modalClose">知道了</button></div>
+  </div>
+</div>
+
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/app.js?v=20261130a"></script>
+</body>
+</html>
